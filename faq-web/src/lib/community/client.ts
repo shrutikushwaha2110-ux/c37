@@ -14,28 +14,38 @@
 const STUDENT_KEY = "samagama_student_id";
 const ADMIN_KEY = "samagama_admin_key";
 
+const parseStoredString = (raw: string | null): string => {
+  if (!raw) return "";
+  try {
+    return JSON.parse(raw) as string;
+  } catch {
+    return raw;
+  }
+};
+
 /** Get or lazily create this browser's student id. */
 export function getStudentId(): string {
   if (typeof window === "undefined") return "";
-  let id = localStorage.getItem(STUDENT_KEY);
+
+  let id = parseStoredString(localStorage.getItem(STUDENT_KEY));
   if (!id) {
     id =
       typeof crypto !== "undefined" && crypto.randomUUID
         ? crypto.randomUUID()
         : `stu_${Math.random().toString(36).slice(2)}${Date.now()}`;
-    localStorage.setItem(STUDENT_KEY, id);
+    localStorage.setItem(STUDENT_KEY, JSON.stringify(id));
   }
   return id;
 }
 
 export function getAdminKey(): string {
   if (typeof window === "undefined") return "";
-  return localStorage.getItem(ADMIN_KEY) ?? "";
+  return parseStoredString(localStorage.getItem(ADMIN_KEY));
 }
 
 export function setAdminKey(key: string): void {
   if (typeof window === "undefined") return;
-  localStorage.setItem(ADMIN_KEY, key);
+  localStorage.setItem(ADMIN_KEY, JSON.stringify(key));
 }
 
 export interface ApiEnvelope {

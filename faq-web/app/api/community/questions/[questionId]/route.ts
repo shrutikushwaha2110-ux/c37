@@ -28,7 +28,12 @@ export async function GET(
   ctx: { params: Promise<{ questionId: string }> }
 ) {
   const { questionId } = await ctx.params;
-  await connectDB();
+  try {
+    await connectDB();
+  } catch (err) {
+    console.error("[/api/community/questions/[questionId]] Database unavailable:", err);
+    return errors.databaseUnavailable();
+  }
 
   const question = await CommunityQuestion.findOneAndUpdate(
     { _id: questionId, status: { $ne: "deleted" } },
@@ -44,7 +49,6 @@ export async function GET(
   const approved = await CommunityAnswer.find({
     questionId,
     status: "approved",
-    authorStudentId: { $ne: "bot:helper" },
   })
     .sort({ voteScore: -1, createdAt: 1 })
     .lean<ICommunityAnswer[]>();
@@ -80,26 +84,6 @@ export async function GET(
     })
   );
 
-  const botAnswer = await CommunityAnswer.findOne({
-    questionId,
-    authorStudentId: "bot:helper",
-  }).lean<ICommunityAnswer>();
-  const suggestedAnswer =
-    botAnswer?.status === "approved"
-      ? serializeAnswer(botAnswer as never, {
-          studentId: student?.studentId ?? null,
-          isAdmin: admin,
-        })
-      : null;
-  const suggestedAnswerStatus =
-    suggestedAnswer
-      ? "ready"
-      : botAnswer || question.status === "rejected_by_rag"
-        ? "unavailable"
-        : ["pending_rag", "approved", "open"].includes(question.status)
-          ? "generating"
-          : "unavailable";
-
   // Summary: serve cached if fresh; otherwise regenerate in the background.
   const summaryDoc = await CommunityQuestionSummary.findOne({ questionId }).lean();
   const summaryFresh =
@@ -119,8 +103,6 @@ export async function GET(
   return ok({
     question: serializeQuestion(question as never),
     answers,
-    suggestedAnswer,
-    suggestedAnswerStatus,
     summary: summaryDoc
       ? {
           summary: summaryDoc.summary,

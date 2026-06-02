@@ -3,16 +3,19 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { cn } from "@/lib/utils";
-import { MessageCircle, HelpCircle, CheckCircle, Menu, X, MessageSquare, User } from "lucide-react";
+import { MessageCircle, HelpCircle, CheckCircle, Menu, X, Search, Sparkles, Shield, User } from "lucide-react";
 import { useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 
 const navLinks = [
-  { href: "/", label: "FAQ", icon: HelpCircle },
-  { href: "/ask", label: "Ask", icon: MessageCircle },
-  // { href: "/threads", label: "Threads", icon: MessageSquare },
+  { href: "/", label: "Home", icon: HelpCircle },
+  { href: "/faq", label: "FAQs", icon: MessageCircle },
+  { href: "/search", label: "Search", icon: Search },
   { href: "/community", label: "Community", icon: User },
-  { href: "/resolve", label: "Resolve", icon: CheckCircle },
+  { href: "/ai-assistant", label: "Yaksha", icon: Sparkles },
+  { href: "/dashboard", label: "Dashboard", icon: CheckCircle },
+  { href: "/profile", label: "Profile", icon: User },
+  { href: "/admin", label: "Admin", icon: Shield },
 ];
 
 export default function Header() {

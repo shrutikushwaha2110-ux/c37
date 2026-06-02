@@ -37,7 +37,13 @@ export async function POST(
   if (!REPORT_REASONS.includes(reason))
     return errors.badRequest("Invalid report reason");
 
-  await connectDB();
+  try {
+    await connectDB();
+  } catch (err) {
+    console.error("[/api/community/answers/[answerId]/report] Database unavailable:", err);
+    return errors.databaseUnavailable();
+  }
+
   const answer = await CommunityAnswer.findById(answerId);
   if (!answer) return errors.notFound("Answer not found");
 

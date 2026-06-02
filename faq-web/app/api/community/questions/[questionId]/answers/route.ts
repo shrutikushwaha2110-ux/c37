@@ -37,7 +37,13 @@ export async function POST(
   const v = validateAnswer(body);
   if (!v.ok) return errors.badRequest(v.error);
 
-  await connectDB();
+  try {
+    await connectDB();
+  } catch (err) {
+    console.error("[/api/community/questions/[questionId]/answers] Database unavailable:", err);
+    return errors.databaseUnavailable();
+  }
+
   const question = await CommunityQuestion.findOne({
     _id: questionId,
     status: "open",

@@ -19,34 +19,44 @@
  */
 import { MongoClient, ServerApiVersion } from 'mongodb';
 
-const uri = process.env.MONGODB_URI;
-if (!uri) throw new Error("MONGODB_URI is not set in environment variables");
-
 declare global {
   var _mongoClientPromise: Promise<MongoClient> | undefined;
 }
 
+function createMongoClient(): MongoClient {
+  const uri = process.env.MONGODB_URI;
+  if (!uri) {
+    throw new Error("MONGODB_URI is not set in environment variables");
+  }
 
-// Create a MongoClient with a MongoClientOptions object to set the Stable API version
-const client: MongoClient = new MongoClient(uri, {
-  serverApi: {
-    version: ServerApiVersion.v1,
-    strict: true,
-    deprecationErrors: true,
-  },
-});
+  return new MongoClient(uri, {
+    serverApi: {
+      version: ServerApiVersion.v1,
+      strict: true,
+      deprecationErrors: true,
+    },
+  });
+}
 
-let db: MongoClient | undefined; // available even outside function scope
+let client: MongoClient | undefined;
 
 export default async function ConnectDB(): Promise<MongoClient> {
-  if (!db) {
-    try {
-      db = await client.connect();
-      console.log('Connected to MongoDB!');
-    } catch (err) {
-      throw new Error('Cant connect to database');
-    }
+  if (!client) {
+    client = createMongoClient();
   }
-  return db!;
+
+  if (!globalThis._mongoClientPromise) {
+    globalThis._mongoClientPromise = client.connect().then((connectedClient) => {
+      console.log("Connected to MongoDB!");
+      return connectedClient;
+    });
+  }
+
+  try {
+    return await globalThis._mongoClientPromise;
+  } catch (err) {
+    globalThis._mongoClientPromise = undefined;
+    throw new Error("Cant connect to database");
+  }
 }
 

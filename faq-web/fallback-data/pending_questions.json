@@ -1,0 +1,23 @@
+[
+  {
+    "_id": "6a1eaca60266d58bafa47b71",
+    "question": "how do i submit my noc",
+    "category": "Certificate",
+    "email": "vxvcv!@gmail.com",
+    "priority": "normal",
+    "status": "pending",
+    "answer": null,
+    "suggestedAnswer": null,
+    "promotedToFAQ": null,
+    "resolvedBy": null,
+    "resolvedAt": null,
+    "createdAt": "2026-06-02T10:12:54.730Z",
+    "updatedAt": "2026-06-02T10:12:54.730Z",
+    "authorRole": "user",
+    "initialAnswer": null,
+    "answeredBy": null,
+    "answeredByRole": null,
+    "views": 0,
+    "replies": []
+  }
+]

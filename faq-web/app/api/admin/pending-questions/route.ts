@@ -24,7 +24,14 @@ type PendingQuestionDoc = WithId<Document>;
 export async function GET(req: NextRequest) {
   if (!isAdmin(req)) return errors.forbidden("Admin key required");
 
-  const client = await ConnectDB();
+  let client;
+  try {
+    client = await ConnectDB();
+  } catch (err) {
+    console.error("[/api/admin/pending-questions] Database unavailable:", err);
+    return errors.databaseUnavailable();
+  }
+
   const db = client.db(DB_NAME);
   const sp = req.nextUrl.searchParams;
   const filterStatus = sp.get("status") ?? "pending";
@@ -77,7 +84,14 @@ export async function POST(req: NextRequest) {
     return errors.badRequest("answer text is required when resolving");
   }
 
-  const client = await ConnectDB();
+  let client;
+  try {
+    client = await ConnectDB();
+  } catch (err) {
+    console.error("[/api/admin/pending-questions] Database unavailable:", err);
+    return errors.databaseUnavailable();
+  }
+
   const db = client.db(DB_NAME);
 
   const resolvedAnswer =

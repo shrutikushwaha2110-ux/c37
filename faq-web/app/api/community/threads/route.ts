@@ -22,6 +22,7 @@ import type { NextRequest } from "next/server";
 import ConnectDB from "@/lib/mongoClient";
 import { ok, errors } from "@/lib/api";
 import type { Thread, Reply } from "@/lib/community/threadModel";
+import { threadsData } from "@/data/threadsData";
 
 const DB_NAME = process.env.MONGODB_DB ?? "samagama";
 
@@ -32,8 +33,12 @@ export async function GET(req: NextRequest) {
   let client;
   try {
     client = await ConnectDB();
-  } catch {
-    return errors.server("Could not connect to database");
+  } catch (err) {
+    console.error("[/api/community/threads] Database unavailable, serving fallback thread data:", err);
+    const fallbackThreads = category
+      ? threadsData.filter((thread) => thread.category === category)
+      : threadsData;
+    return ok({ threads: fallbackThreads });
   }
 
   try {

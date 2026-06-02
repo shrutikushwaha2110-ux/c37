@@ -43,6 +43,8 @@ export const errors = {
   notFound: (msg = "Not found") => fail("not_found", msg, 404),
   rateLimited: (msg = "Too many requests, slow down") =>
     fail("rate_limited", msg, 429),
+  databaseUnavailable: () =>
+    fail("database_unavailable", "Could not connect to database", 503),
   server: (msg = "Something went wrong") => fail("server_error", msg, 500),
 };
 

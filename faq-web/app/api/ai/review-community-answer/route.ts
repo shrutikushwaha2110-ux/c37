@@ -27,7 +27,13 @@ export async function POST(req: NextRequest) {
   if (!body?.question?.title || typeof body.answer !== "string")
     return errors.badRequest("question.title and answer are required");
 
-  await connectDB(); // grounding retrieval reads the FAQ corpus
+  try {
+    await connectDB(); // grounding retrieval reads the FAQ corpus
+  } catch (err) {
+    console.error("[/api/ai/review-community-answer] Database unavailable:", err);
+    return errors.databaseUnavailable();
+  }
+
   const result = await reviewCommunityAnswer({
     institutionId: body.institutionId ?? "default",
     question: {

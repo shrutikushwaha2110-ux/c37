@@ -24,7 +24,13 @@ export async function POST(req: NextRequest) {
   if (!body?.question?.title || !Array.isArray(body.answers))
     return errors.badRequest("question.title and answers[] are required");
 
-  await connectDB(); // grounding retrieval reads the FAQ corpus
+  try {
+    await connectDB(); // grounding retrieval reads the FAQ corpus
+  } catch (err) {
+    console.error("[/api/ai/generate-community-summary] Database unavailable:", err);
+    return errors.databaseUnavailable();
+  }
+
   const result = await generateCommunitySummary({
     institutionId: body.institutionId ?? "default",
     question: {

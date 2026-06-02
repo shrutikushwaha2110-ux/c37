@@ -24,8 +24,9 @@
 import type { NextRequest } from "next/server";
 import ConnectDB from "@/lib/mongoClient";
 import { ok, errors } from "@/lib/api";
+import { faqData, categories as faqCategories } from "@/data/faqData";
 
-const DB_NAME = process.env.MONGODB_DB ?? "RAG_Project";
+const DB_NAME = process.env.MONGODB_DB ?? "samagama";
 
 export async function GET(req: NextRequest) {
   const sp = req.nextUrl.searchParams;
@@ -34,8 +35,12 @@ export async function GET(req: NextRequest) {
   let client;
   try {
     client = await ConnectDB();
-  } catch {
-    return errors.server("Could not connect to database");
+  } catch (err) {
+    console.error("[/api/faqs] Database unavailable, serving fallback FAQ data:", err);
+    const fallbackFaqs = categoryId
+      ? faqData.filter((faq) => faq.categoryId === Number(categoryId))
+      : faqData;
+    return ok({ faqs: fallbackFaqs, categories: faqCategories });
   }
 
   try {

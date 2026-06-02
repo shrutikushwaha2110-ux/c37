@@ -20,7 +20,12 @@ export async function GET(req: NextRequest) {
   const student = getStudent(req);
   if (!student) return errors.unauthorized("Missing student identity");
 
-  await connectDB();
+  try {
+    await connectDB();
+  } catch (err) {
+    console.error("[/api/community/my-contributions] Database unavailable:", err);
+    return errors.databaseUnavailable();
+  }
 
   const [questions, answers] = await Promise.all([
     CommunityQuestion.find({

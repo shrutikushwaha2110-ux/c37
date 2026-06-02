@@ -18,12 +18,29 @@
  */
 
 import { after, type NextRequest } from "next/server";
+import { promises as fs } from "fs";
+import { join } from "path";
 import { ObjectId } from "mongodb";
 import { created, errors, readJson } from "@/lib/api";
 import ConnectDB from "@/lib/mongoClient";
 import { validateQuestion as ragValidate } from "@/lib/ai/ragClient";
 
 const DB_NAME = process.env.MONGODB_DB ?? "samagama";
+const FALLBACK_DIR = join(process.cwd(), "fallback-data");
+const FALLBACK_FILE = join(FALLBACK_DIR, "pending_questions.json");
+
+async function persistFallbackQuestion(questionDoc: Record<string, unknown>) {
+  await fs.mkdir(FALLBACK_DIR, { recursive: true });
+  let existing: Record<string, unknown>[] = [];
+  try {
+    const raw = await fs.readFile(FALLBACK_FILE, "utf8");
+    existing = JSON.parse(raw) as Record<string, unknown>[];
+  } catch {
+    existing = [];
+  }
+  existing.push(questionDoc);
+  await fs.writeFile(FALLBACK_FILE, JSON.stringify(existing, null, 2), "utf8");
+}
 
 export async function POST(req: NextRequest) {
   const body = await readJson<{
@@ -52,16 +69,13 @@ export async function POST(req: NextRequest) {
   const priority =
     body.priority === "urgent" ? ("urgent" as const) : ("normal" as const);
 
-  // ── Step 1: Persist via native MongoDB driver (insertOne) ─────────────────
-  const client = await ConnectDB();
-  const db = client.db(DB_NAME);
-
-  const result = await db.collection("pending_questions").insertOne({
+  const questionId = String(new ObjectId());
+  const questionDoc = {
+    _id: new ObjectId(questionId),
     question,
     category,
     email,
     priority,
-    // "pending" = received, not yet validated by RAG.
     status: "pending",
     answer: null,
     suggestedAnswer: null,
@@ -70,16 +84,28 @@ export async function POST(req: NextRequest) {
     resolvedAt: null,
     createdAt: new Date(),
     updatedAt: new Date(),
-    // Unified community thread fields
     authorRole: "user",
     initialAnswer: null,
     answeredBy: null,
     answeredByRole: null,
     views: 0,
     replies: [],
-  });
+  };
 
-  const questionId = String(result.insertedId);
+  let useFallback = false;
+  let client;
+  try {
+    client = await ConnectDB();
+  } catch (err) {
+    useFallback = true;
+    console.error("[/api/ask] Database unavailable, saving fallback question:", err);
+    await persistFallbackQuestion(questionDoc);
+  }
+
+  if (!useFallback && client) {
+    const db = client.db(DB_NAME);
+    await db.collection("pending_questions").insertOne(questionDoc);
+  }
 
   // ── Step 2: Fire FastAPI RAG validation after the response is sent ─────────
   // FastAPI will call MongoDB directly to update status → "approved" or
@@ -88,45 +114,48 @@ export async function POST(req: NextRequest) {
   const MAX_RETRIES = 3;
   const RETRY_DELAYS = [2_000, 5_000, 15_000]; // 2s, 5s, 15s
 
-  after(async () => {
-    let lastErr: unknown;
-    for (let attempt = 0; attempt < MAX_RETRIES; attempt++) {
-      if (attempt > 0) {
-        await new Promise((resolve) => setTimeout(resolve, RETRY_DELAYS[attempt - 1]));
-      }
-      try {
-        const ragResult = await ragValidate({
-          question_id: questionId,
-          question_text: question,
-          category,
-          institution_id: process.env.INSTITUTION_ID ?? "iit-ropar-vicharanashala",
-        });
-        if (ragResult !== null) {
-          console.log(`[ask/route] RAG validated question ${questionId} → ${ragResult.status}`);
-          return; // success
+  if (!useFallback) {
+    after(async () => {
+      let lastErr: unknown;
+      for (let attempt = 0; attempt < MAX_RETRIES; attempt++) {
+        if (attempt > 0) {
+          await new Promise((resolve) => setTimeout(resolve, RETRY_DELAYS[attempt - 1]));
         }
-        // null = network/timeout error, retry
-        lastErr = new Error("ragValidate returned null");
-      } catch (err) {
-        lastErr = err;
+        try {
+          const ragResult = await ragValidate({
+            question_id: questionId,
+            question_text: question,
+            category,
+            institution_id: process.env.INSTITUTION_ID ?? "iit-ropar-vicharanashala",
+          });
+          if (ragResult !== null) {
+            console.log(`[ask/route] RAG validated question ${questionId} → ${ragResult.status}`);
+            return; // success
+          }
+          lastErr = new Error("ragValidate returned null");
+        } catch (err) {
+          lastErr = err;
+        }
       }
-    }
 
-    // All retries exhausted — mark as needing manual review so it doesn't get stuck
-    console.error(
-      `[ask/route] RAG validation failed permanently for question ${questionId}:`,
-      lastErr
-    );
-    try {
-      const client = await ConnectDB();
-      await client.db(DB_NAME).collection("pending_questions").updateOne(
-        { _id: new ObjectId(questionId) },
-        { $set: { status: "pending_manual_review", updatedAt: new Date() } }
+      console.error(
+        `[ask/route] RAG validation failed permanently for question ${questionId}:`,
+        lastErr
       );
-    } catch (dbErr) {
-      console.error(`[ask/route] Failed to mark question ${questionId} for manual review:`, dbErr);
-    }
-  });
+      try {
+        const client = await ConnectDB();
+        await client.db(DB_NAME).collection("pending_questions").updateOne(
+          { _id: new ObjectId(questionId) },
+          { $set: { status: "pending_manual_review", updatedAt: new Date() } }
+        );
+      } catch (dbErr) {
+        console.error(
+          `[ask/route] Failed to mark question ${questionId} for manual review:`,
+          dbErr
+        );
+      }
+    });
+  }
 
   return created({
     questionId,

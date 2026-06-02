@@ -40,11 +40,15 @@ export async function POST(
   if (![-1, 0, 1].includes(value))
     return errors.badRequest("value must be -1, 0, or 1");
 
-  await connectDB();
+  try {
+    await connectDB();
+  } catch (err) {
+    console.error("[/api/community/answers/[answerId]/vote] Database unavailable:", err);
+    return errors.databaseUnavailable();
+  }
+
   const answer = await CommunityAnswer.findById(answerId).lean<ICommunityAnswer>();
   if (!answer) return errors.notFound("Answer not found");
-  if (answer.authorStudentId === "bot:helper")
-    return errors.forbidden("AI suggested answers cannot be voted on");
   if (answer.status !== "approved")
     return errors.forbidden("Only approved answers can be voted on");
 
